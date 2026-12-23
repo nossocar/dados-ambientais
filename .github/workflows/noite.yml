@@ -1,0 +1,60 @@
+# A cada noite, mais alguns milhares de imóveis. O código está em nossocar/nossocar (nossocar/verde.py); aqui ficam os dados.
+# Quem dá a hora é o relógio do NossoCAR (pasta relogio/). O agendamento do GitHub fica de reserva.
+name: Noite
+on:
+  schedule:
+    - cron: "50 5 * * *"
+  workflow_dispatch:
+    inputs:
+      minutos: { description: "Por quanto tempo perguntar", required: false, default: "50" }
+      megas: { description: "Quanto a função pode entregar", required: false, default: "35" }
+concurrency: noite
+permissions:
+  contents: write
+  id-token: write
+  pages: write
+jobs:
+  noite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    environment:
+      name: github-pages
+      url: ${{ steps.pagina.outputs.page_url }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: nossocar/nossocar, path: codigo }
+      - uses: actions/checkout@v4
+        with: { path: dados }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      # Se a de reserva do GitHub vier depois da do relógio, no mesmo dia, não há o que fazer.
+      - id: hoje
+        run: |
+          test "${{ github.event_name }}" != schedule || ! grep -q "\"em\": \"$(date -u +%F)" dados/noites/*.jsonl 2>/dev/null || echo "feito=1" >> "$GITHUB_OUTPUT"
+      - name: Recuperar o acervo
+        if: steps.hoje.outputs.feito == ''
+        run: bash codigo/ferramentas/acervo.sh buscar "$PWD/acervo"
+      - name: Perguntar mais alguns e montar o site
+        if: steps.hoje.outputs.feito == ''
+        working-directory: codigo
+        env: { MINUTOS: "${{ inputs.minutos || '50' }}", MEGAS: "${{ inputs.megas || '35' }}" }
+        run: python -u -m nossocar verde ../acervo ../site --minutos "$MINUTOS" --megas "$MEGAS"
+      - name: Guardar o acervo
+        if: steps.hoje.outputs.feito == ''
+        run: bash codigo/ferramentas/acervo.sh guardar "$PWD/acervo"
+      - name: Anotar a noite
+        if: steps.hoje.outputs.feito == ''
+        run: |
+          mkdir -p dados/noites && cat acervo/noite.json >> "dados/noites/$(date -u +%Y-%m).jsonl" && echo >> "dados/noites/$(date -u +%Y-%m).jsonl"
+          cd dados && git config user.name "nossocar[bot]" && git config user.email "nossocar@users.noreply.github.com"
+          git add noites && git commit -qm "Noite de $(date -u +%F)" && for t in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.hoje.outputs.feito == ''
+        with: { path: site }
+      - run: sleep 10
+      - uses: actions/deploy-pages@v4
+        if: steps.hoje.outputs.feito == ''
+        id: pagina
