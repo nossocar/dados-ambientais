@@ -1,13 +1,14 @@
 # A cada noite, mais alguns milhares de imóveis. O código está em nossocar/nossocar (nossocar/verde.py); aqui ficam os dados.
-# Quem dá a hora é o relógio do NossoCAR (pasta relogio/). O agendamento do GitHub fica de reserva.
+# Quem dá a hora é o relógio do NossoCAR (pasta relogio/): 1h30 da manhã, em Brasília, antes da leitura do dia. São no máximo 70 minutos, uma pergunta
+# por vez, com pausa. Se o Sicar começa a demorar, para até a noite seguinte. O agendamento do GitHub fica de reserva, depois da leitura do dia.
 name: Noite
 on:
   schedule:
-    - cron: "50 5 * * *"
+    - cron: "20 8 * * *"
   workflow_dispatch:
     inputs:
-      minutos: { description: "Por quanto tempo perguntar", required: false, default: "50" }
-      megas: { description: "Quanto a função pode entregar", required: false, default: "35" }
+      minutos: { description: "Por quanto tempo perguntar", required: false, default: "70" }
+      megas: { description: "Quanto a função pode entregar", required: false, default: "140" }
 concurrency: noite
 permissions:
   contents: write
@@ -40,7 +41,7 @@ jobs:
       - name: Perguntar mais alguns e montar o site
         if: steps.hoje.outputs.feito == ''
         working-directory: codigo
-        env: { MINUTOS: "${{ inputs.minutos || '50' }}", MEGAS: "${{ inputs.megas || '35' }}" }
+        env: { MINUTOS: "${{ inputs.minutos || '70' }}", MEGAS: "${{ inputs.megas || '140' }}" }
         run: python -u -m nossocar verde ../acervo ../site --minutos "$MINUTOS" --megas "$MEGAS"
       - name: Guardar o acervo
         if: steps.hoje.outputs.feito == ''
